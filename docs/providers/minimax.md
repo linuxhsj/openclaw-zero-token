@@ -1,73 +1,65 @@
 ---
-summary: "Use MiniMax M2.5 in OpenClaw"
+summary: "Use MiniMax M3.1 Flash and M3 in OpenClaw"
 read_when:
   - You want MiniMax models in OpenClaw
-  - You need MiniMax setup guidance
+  - You need MiniMax setup or endpoint guidance
 title: "MiniMax"
 ---
 
 # MiniMax
 
-MiniMax is an AI company that builds the **M2/M2.5** model family. The current
-coding-focused release is **MiniMax M2.5** (December 23, 2025), built for
-real-world complex tasks.
+The bundled MiniMax API-key provider defaults to **MiniMax-M3.1-Flash**, followed by
+**MiniMax-M3** in its ordinary text catalog. Saved model selections and explicit legacy
+or custom model definitions remain available. Image generation, media understanding,
+browser sessions, and subscription authentication have separate capabilities.
 
-Source: [MiniMax M2.5 release note](https://www.minimax.io/news/minimax-m25)
-
-## Model overview (M2.5)
-
-MiniMax highlights these improvements in M2.5:
-
-- Stronger **multi-language coding** (Rust, Java, Go, C++, Kotlin, Objective-C, TS/JS).
-- Better **web/app development** and aesthetic output quality (including native mobile).
-- Improved **composite instruction** handling for office-style workflows, building on
-  interleaved thinking and integrated constraint execution.
-- **More concise responses** with lower token usage and faster iteration loops.
-- Stronger **tool/agent framework** compatibility and context management (Claude Code,
-  Droid/Factory AI, Cline, Kilo Code, Roo Code, BlackBox).
-- Higher-quality **dialogue and technical writing** outputs.
-
-## MiniMax M2.5 vs MiniMax M2.5 Highspeed
-
-- **Speed:** `MiniMax-M2.5-highspeed` is the official fast tier in MiniMax docs.
-- **Cost:** MiniMax pricing lists the same input cost and a higher output cost for highspeed.
-- **Current model IDs:** use `MiniMax-M2.5` or `MiniMax-M2.5-highspeed`.
-
-## Choose a setup
-
-### MiniMax OAuth (Coding Plan) — recommended
-
-**Best for:** quick setup with MiniMax Coding Plan via OAuth, no API key required.
-
-Enable the bundled OAuth plugin and authenticate:
+## Configure with the wizard
 
 ```bash
-openclaw plugins enable minimax-portal-auth  # skip if already loaded.
-openclaw gateway restart  # restart if gateway is already running
-openclaw onboard --auth-choice minimax-portal
+openclaw setup --wizard --auth-choice minimax-global-api
+# Or select the CN API endpoint:
+openclaw setup --wizard --auth-choice minimax-cn-api
 ```
 
-You will be prompted to select an endpoint:
+API-key onboarding uses the Anthropic-compatible endpoint. OAuth retains its existing
+subscription catalog; public API availability does not establish model entitlement for
+an OAuth account or domestic Coding Plan. Check your account's plan before selecting a
+model manually. This change does not add browser model availability.
 
-- **Global** - International users (`api.minimax.io`)
-- **CN** - Users in China (`api.minimaxi.com`)
+## Model catalog
 
-See [MiniMax OAuth plugin README](https://github.com/openclaw/openclaw/tree/main/extensions/minimax-portal-auth) for details.
+| Model ID             | Context window | Maximum output | Input declaration | Thinking             |
+| -------------------- | -------------: | -------------: | ----------------- | -------------------- |
+| `MiniMax-M3.1-Flash` |      1,000,000 |        524,288 | Text and image    | Adaptive only        |
+| `MiniMax-M3`         |      1,000,000 |        131,072 | Text and image    | Adaptive or disabled |
 
-### MiniMax M2.5 (API key)
+The input declaration reflects the agent runtime's text and image support. It does not
+remove video support from the upstream API or change separate media providers.
 
-**Best for:** hosted MiniMax with Anthropic-compatible API.
+Flash always uses adaptive thinking. The request wrapper maps disabled or absent
+thinking to adaptive and accepts effort `low`, `medium`, `high`, `xhigh`, or `max`
+(default `max`). Unsupported effort values, including `none`, use `max`. The protocol
+fields are `output_config.effort` for Messages, `reasoning_effort` for Chat Completions,
+and `reasoning.effort` for Responses. Flash requests omit `service_tier` and
+`reasoning_split`.
 
-Configure via CLI:
+M3 thinking defaults depend on the protocol: Messages defaults off and Chat Completions
+defaults on. The Messages wrapper translates enabled thinking to adaptive without a
+fixed token budget; explicitly disabled M3 thinking remains disabled.
 
-- Run `openclaw configure`
-- Select **Model/auth**
-- Choose **MiniMax M2.5**
+## Manual API-key configuration
 
 ```json5
 {
-  env: { MINIMAX_API_KEY: "sk-..." },
-  agents: { defaults: { model: { primary: "minimax/MiniMax-M2.5" } } },
+  agents: {
+    defaults: {
+      model: { primary: "minimax/MiniMax-M3.1-Flash" },
+      models: {
+        "minimax/MiniMax-M3.1-Flash": { alias: "minimax" },
+        "minimax/MiniMax-M3": { alias: "minimax-m3" },
+      },
+    },
+  },
   models: {
     mode: "merge",
     providers: {
@@ -75,24 +67,16 @@ Configure via CLI:
         baseUrl: "https://api.minimax.io/anthropic",
         apiKey: "${MINIMAX_API_KEY}",
         api: "anthropic-messages",
+        authHeader: true,
         models: [
           {
-            id: "MiniMax-M2.5",
-            name: "MiniMax M2.5",
+            id: "MiniMax-M3.1-Flash",
+            name: "MiniMax M3.1 Flash",
             reasoning: true,
-            input: ["text"],
-            cost: { input: 0.3, output: 1.2, cacheRead: 0.03, cacheWrite: 0.12 },
-            contextWindow: 200000,
-            maxTokens: 8192,
-          },
-          {
-            id: "MiniMax-M2.5-highspeed",
-            name: "MiniMax M2.5 Highspeed",
-            reasoning: true,
-            input: ["text"],
-            cost: { input: 0.3, output: 1.2, cacheRead: 0.03, cacheWrite: 0.12 },
-            contextWindow: 200000,
-            maxTokens: 8192,
+            input: ["text", "image"],
+            cost: { input: 0.15, output: 0.6, cacheRead: 0.015, cacheWrite: 0 },
+            contextWindow: 1000000,
+            maxTokens: 524288,
           },
         ],
       },
@@ -101,117 +85,54 @@ Configure via CLI:
 }
 ```
 
-### MiniMax M2.5 as fallback (example)
+## Region and protocol endpoints
 
-**Best for:** keep your strongest latest-generation model as primary, fail over to MiniMax M2.5.
-Example below uses Opus as a concrete primary; swap to your preferred latest-gen primary model.
+| Region | Protocol         | `baseUrl`                            | `api`                |
+| ------ | ---------------- | ------------------------------------ | -------------------- |
+| Global | Messages         | `https://api.minimax.io/anthropic`   | `anthropic-messages` |
+| Global | Chat Completions | `https://api.minimax.io/v1`          | `openai-completions` |
+| CN     | Messages         | `https://api.minimaxi.com/anthropic` | `anthropic-messages` |
+| CN     | Chat Completions | `https://api.minimaxi.com/v1`        | `openai-completions` |
 
-```json5
-{
-  env: { MINIMAX_API_KEY: "sk-..." },
-  agents: {
-    defaults: {
-      models: {
-        "anthropic/claude-opus-4-6": { alias: "primary" },
-        "minimax/MiniMax-M2.5": { alias: "minimax" },
-      },
-      model: {
-        primary: "anthropic/claude-opus-4-6",
-        fallbacks: ["minimax/MiniMax-M2.5"],
-      },
-    },
-  },
-}
-```
+The Messages client appends `/v1/messages`; the Chat Completions client appends
+`/chat/completions`. Native Flash Responses is documented at the global
+`https://api.minimax.io/v1/responses` endpoint. The existing default remains Messages;
+regional and gateway Responses availability must be verified separately. Responses
+clients must retain complete client-side history because server-side conversation
+storage and previous-response references are not supported.
 
-### Optional: Local via LM Studio (manual)
+## Gateway catalogs
 
-**Best for:** local inference with LM Studio.
-We have seen strong results with MiniMax M2.5 on powerful hardware (e.g. a
-desktop/server) using LM Studio's local server.
+The bundled catalogs retain provider-specific IDs and limits from
+[OpenRouter](https://openrouter.ai/api/v1/models) and
+[models.dev](https://models.dev/api.json), checked on 2026-10-20:
 
-Configure manually via `openclaw.json`:
+| Provider     | Flash ID / output limit                     | M3 ID / context / output                   |
+| ------------ | ------------------------------------------- | ------------------------------------------ |
+| OpenRouter   | `minimax/minimax-m3.1-flash:free` / 524,288 | `minimax/minimax-m3` / 1,048,576 / 512,000 |
+| OpenCode Zen | `minimax-m3.1-flash-free` / 512,000         | `minimax-m3` / 512,000 / 128,000           |
+| OpenCode Go  | `minimax-m3.1-flash-free` / 512,000         | `minimax-m3` / 1,000,000 / 131,072         |
 
-```json5
-{
-  agents: {
-    defaults: {
-      model: { primary: "lmstudio/minimax-m2.5-gs32" },
-      models: { "lmstudio/minimax-m2.5-gs32": { alias: "Minimax" } },
-    },
-  },
-  models: {
-    mode: "merge",
-    providers: {
-      lmstudio: {
-        baseUrl: "http://127.0.0.1:1234/v1",
-        apiKey: "lmstudio",
-        api: "openai-responses",
-        models: [
-          {
-            id: "minimax-m2.5-gs32",
-            name: "MiniMax M2.5 GS32",
-            reasoning: false,
-            input: ["text"],
-            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-            contextWindow: 196608,
-            maxTokens: 8192,
-          },
-        ],
-      },
-    },
-  },
-}
-```
+Flash has 1,000,000 context on these gateways. Free gateway variants have zero listed
+input/output costs. OpenRouter uses its `reasoning` object; OpenCode Flash and Zen M3
+use Chat Completions, while Go M3 uses Messages. Gateway routing and pricing may change.
 
-## Configure via `openclaw configure`
+## Pricing
 
-Use the interactive config wizard to set MiniMax without editing JSON:
+Catalog costs are USD per million tokens:
 
-1. Run `openclaw configure`.
-2. Select **Model/auth**.
-3. Choose **MiniMax M2.5**.
-4. Pick your default model when prompted.
+| Model                                 | Input | Output | Cache read | Cache write   |
+| ------------------------------------- | ----: | -----: | ---------: | ------------- |
+| MiniMax M3.1 Flash                    | $0.15 |  $0.60 |     $0.015 | Not published |
+| MiniMax M3, standard up to 512K input | $0.30 |  $1.20 |      $0.06 | Not published |
 
-## Configuration options
+The numeric schema uses `cacheWrite: 0` for an unpublished price; this is not a claim
+that cache writes are free. M3 standard pricing above 512K input is $0.60/$2.40/$0.12;
+priority pricing is 1.5 times standard. Flat catalog estimates cannot represent these
+tiers. Flash does not accept the priority service tier.
 
-- `models.providers.minimax.baseUrl`: prefer `https://api.minimax.io/anthropic` (Anthropic-compatible); `https://api.minimax.io/v1` is optional for OpenAI-compatible payloads.
-- `models.providers.minimax.api`: prefer `anthropic-messages`; `openai-completions` is optional for OpenAI-compatible payloads.
-- `models.providers.minimax.apiKey`: MiniMax API key (`MINIMAX_API_KEY`).
-- `models.providers.minimax.models`: define `id`, `name`, `reasoning`, `contextWindow`, `maxTokens`, `cost`.
-- `agents.defaults.models`: alias models you want in the allowlist.
-- `models.mode`: keep `merge` if you want to add MiniMax alongside built-ins.
+Official references:
 
-## Notes
-
-- Model refs are `minimax/<model>`.
-- Recommended model IDs: `MiniMax-M2.5` and `MiniMax-M2.5-highspeed`.
-- Coding Plan usage API: `https://api.minimaxi.com/v1/api/openplatform/coding_plan/remains` (requires a coding plan key).
-- Update pricing values in `models.json` if you need exact cost tracking.
-- Referral link for MiniMax Coding Plan (10% off): [https://platform.minimax.io/subscribe/coding-plan?code=DbXJTRClnb&source=link](https://platform.minimax.io/subscribe/coding-plan?code=DbXJTRClnb&source=link)
-- See [/concepts/model-providers](/concepts/model-providers) for provider rules.
-- Use `openclaw models list` and `openclaw models set minimax/MiniMax-M2.5` to switch.
-
-## Troubleshooting
-
-### “Unknown model: minimax/MiniMax-M2.5”
-
-This usually means the **MiniMax provider isn’t configured** (no provider entry
-and no MiniMax auth profile/env key found). A fix for this detection is in
-**2026.1.12** (unreleased at the time of writing). Fix by:
-
-- Upgrading to **2026.1.12** (or run from source `main`), then restarting the gateway.
-- Running `openclaw configure` and selecting **MiniMax M2.5**, or
-- Adding the `models.providers.minimax` block manually, or
-- Setting `MINIMAX_API_KEY` (or a MiniMax auth profile) so the provider can be injected.
-
-Make sure the model id is **case‑sensitive**:
-
-- `minimax/MiniMax-M2.5`
-- `minimax/MiniMax-M2.5-highspeed`
-
-Then recheck with:
-
-```bash
-openclaw models list
-```
+- [Models](https://platform.minimax.io/docs/guides/models-intro.md)
+- [Pricing](https://platform.minimax.io/docs/guides/pricing-paygo)
+- [Responses](https://platform.minimax.io/docs/api-reference/responses-create.md)

@@ -16,6 +16,25 @@ export function buildOpenrouterProvider(): ModelProviderConfig {
     baseUrl: OPENROUTER_BASE_URL,
     api: "openai-completions",
     models: [
+      // OpenRouter's public catalog; these are gateway limits and prices.
+      {
+        id: "minimax/minimax-m3.1-flash:free",
+        name: "MiniMax M3.1 Flash Free",
+        reasoning: true,
+        input: ["text", "image"],
+        cost: OPENROUTER_DEFAULT_COST,
+        contextWindow: 1_000_000,
+        maxTokens: 524_288,
+      },
+      {
+        id: "minimax/minimax-m3",
+        name: "MiniMax M3",
+        reasoning: true,
+        input: ["text", "image"],
+        cost: { input: 0.3, output: 1.2, cacheRead: 0.06, cacheWrite: 0 },
+        contextWindow: 1_048_576,
+        maxTokens: 512_000,
+      },
       {
         id: OPENROUTER_DEFAULT_MODEL_ID,
         name: "OpenRouter Auto",

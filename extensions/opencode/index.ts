@@ -1,16 +1,16 @@
-import { isMiniMaxModernModelId } from "openclaw/plugin-sdk/minimax";
 import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
 import { createProviderApiKeyAuthMethod } from "openclaw/plugin-sdk/provider-auth-api-key";
 import { applyOpencodeZenConfig, OPENCODE_ZEN_DEFAULT_MODEL } from "./api.js";
+import { MINIMAX_GATEWAY_MODELS } from "./provider-catalog.js";
 
 const PROVIDER_ID = "opencode";
 
 function isModernOpencodeModel(modelId: string): boolean {
   const lower = modelId.trim().toLowerCase();
-  if (lower.endsWith("-free") || lower === "alpha-glm-4.7") {
-    return false;
+  if (lower.startsWith("minimax-m")) {
+    return MINIMAX_GATEWAY_MODELS.some((model) => model.id === lower);
   }
-  return !isMiniMaxModernModelId(lower);
+  return !lower.endsWith("-free") && lower !== "alpha-glm-4.7";
 }
 
 export default definePluginEntry({
@@ -53,6 +53,23 @@ export default definePluginEntry({
           },
         }),
       ],
+      catalog: {
+        order: "simple",
+        run: async (ctx) => {
+          const auth = ctx.resolveProviderApiKey(PROVIDER_ID);
+          if (!auth.apiKey) {
+            return null;
+          }
+          return {
+            provider: {
+              baseUrl: "https://opencode.ai/zen/v1",
+              api: "openai-completions",
+              apiKey: auth.apiKey,
+              models: MINIMAX_GATEWAY_MODELS,
+            },
+          };
+        },
+      },
       capabilities: {
         openAiCompatTurnValidation: false,
         geminiThoughtSignatureSanitization: true,

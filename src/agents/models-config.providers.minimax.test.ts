@@ -36,12 +36,25 @@ describe("minimax provider catalog", () => {
 
     const providers = await resolveImplicitProvidersForTest({ agentDir });
     expect(providers?.minimax?.models?.map((model) => model.id)).toEqual([
-      "MiniMax-M2.7",
-      "MiniMax-M2.7-highspeed",
+      "MiniMax-M3.1-Flash",
+      "MiniMax-M3",
     ]);
     expect(providers?.["minimax-portal"]?.models?.map((model) => model.id)).toEqual([
       "MiniMax-M2.7",
       "MiniMax-M2.7-highspeed",
     ]);
+    expect(providers?.minimax?.models?.[0]).toMatchObject({
+      id: "MiniMax-M3.1-Flash",
+      input: ["text", "image"],
+      contextWindow: 1_000_000,
+      maxTokens: 524_288,
+      cost: { input: 0.15, output: 0.6, cacheRead: 0.015, cacheWrite: 0 },
+    });
+    expect(providers?.minimax?.models?.[1]).toMatchObject({
+      id: "MiniMax-M3",
+      input: ["text", "image"],
+      contextWindow: 1_000_000,
+      cost: { input: 0.3, output: 1.2, cacheRead: 0.06, cacheWrite: 0 },
+    });
   });
 });
