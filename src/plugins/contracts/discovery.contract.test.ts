@@ -439,8 +439,8 @@ describe("provider discovery contract", () => {
         authHeader: true,
         apiKey: "minimax-key",
         models: expect.arrayContaining([
-          expect.objectContaining({ id: "MiniMax-M2.7" }),
-          expect.objectContaining({ id: "MiniMax-M2.7-highspeed" }),
+          expect.objectContaining({ id: "MiniMax-M3.1-Flash" }),
+          expect.objectContaining({ id: "MiniMax-M3" }),
         ]),
       },
     });

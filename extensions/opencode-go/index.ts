@@ -1,6 +1,7 @@
 import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
 import { createProviderApiKeyAuthMethod } from "openclaw/plugin-sdk/provider-auth-api-key";
 import { applyOpencodeGoConfig, OPENCODE_GO_DEFAULT_MODEL_REF } from "./api.js";
+import { MINIMAX_GATEWAY_MODELS } from "./provider-catalog.js";
 
 const PROVIDER_ID = "opencode-go";
 
@@ -43,6 +44,23 @@ export default definePluginEntry({
           },
         }),
       ],
+      catalog: {
+        order: "simple",
+        run: async (ctx) => {
+          const auth = ctx.resolveProviderApiKey(PROVIDER_ID);
+          if (!auth.apiKey) {
+            return null;
+          }
+          return {
+            provider: {
+              baseUrl: "https://opencode.ai/zen/go/v1",
+              api: "openai-completions",
+              apiKey: auth.apiKey,
+              models: MINIMAX_GATEWAY_MODELS,
+            },
+          };
+        },
+      },
       capabilities: {
         openAiCompatTurnValidation: false,
         geminiThoughtSignatureSanitization: true,

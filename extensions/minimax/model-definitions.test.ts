@@ -9,17 +9,17 @@ import {
 } from "./model-definitions.js";
 
 describe("minimax model definitions", () => {
-  it("uses M3 as the default hosted model", () => {
-    expect(MINIMAX_HOSTED_MODEL_ID).toBe("MiniMax-M3");
+  it("uses Flash as the default hosted model", () => {
+    expect(MINIMAX_HOSTED_MODEL_ID).toBe("MiniMax-M3.1-Flash");
   });
 
-  it("uses the M3 context and standard pricing defaults", () => {
+  it("uses the Flash context, output and pricing defaults", () => {
     expect(DEFAULT_MINIMAX_CONTEXT_WINDOW).toBe(1_000_000);
-    expect(DEFAULT_MINIMAX_MAX_TOKENS).toBe(131_072);
+    expect(DEFAULT_MINIMAX_MAX_TOKENS).toBe(524_288);
     expect(MINIMAX_API_COST).toEqual({
-      input: 0.6,
-      output: 2.4,
-      cacheRead: 0.12,
+      input: 0.15,
+      output: 0.6,
+      cacheRead: 0.015,
       cacheWrite: 0,
     });
   });
@@ -31,7 +31,7 @@ describe("minimax model definitions", () => {
       name: "MiniMax M3",
       reasoning: true,
       input: ["text", "image"],
-      cost: MINIMAX_API_COST,
+      cost: { input: 0.3, output: 1.2, cacheRead: 0.06, cacheWrite: 0 },
       contextWindow: 1_000_000,
       maxTokens: 131_072,
     });

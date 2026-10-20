@@ -1,5 +1,5 @@
 ---
-summary: "Use MiniMax M3 and M2.7 in OpenClaw"
+summary: "Use MiniMax M3.1 Flash and M3 in OpenClaw"
 read_when:
   - You want MiniMax models in OpenClaw
   - You need MiniMax setup or endpoint guidance
@@ -8,66 +8,55 @@ title: "MiniMax"
 
 # MiniMax
 
-OpenClaw includes a bundled MiniMax provider for API-key and Token Plan OAuth setup.
-MiniMax M3 is the default model, while MiniMax M2.7 remains available for existing
-text-only workflows.
-
-Official references:
-
-- [Model invocation](https://platform.minimax.io/docs/guides/text-generation)
-- [Pay-as-you-go pricing](https://platform.minimax.io/docs/guides/pricing-paygo)
-
-## Model catalog
-
-| Model ID       |                          Context window | OpenClaw input declaration | Thinking behavior                  |
-| -------------- | --------------------------------------: | -------------------------- | ---------------------------------- |
-| `MiniMax-M3`   | 1,000,000 total input and output tokens | Text and image             | Supports `adaptive` and `disabled` |
-| `MiniMax-M2.7` |   204,800 total input and output tokens | Text                       | Always on                          |
-
-The upstream M3 APIs also accept video content blocks. OpenClaw's current model input
-declaration represents text and image inputs, which are the modalities the agent runtime
-can pass directly to this provider.
-
-M3 thinking defaults depend on the selected protocol. The Anthropic-compatible API leaves
-thinking off when the parameter is omitted; the OpenAI-compatible API leaves it on. M2.7
-thinking cannot be disabled. OpenClaw normalizes enabled M3 thinking requests to
-`{"type":"adaptive"}` for the Anthropic-compatible API.
+The bundled MiniMax API-key provider defaults to **MiniMax-M3.1-Flash**, followed by
+**MiniMax-M3** in its ordinary text catalog. Saved model selections and explicit legacy
+or custom model definitions remain available. Image generation, media understanding,
+browser sessions, and subscription authentication have separate capabilities.
 
 ## Configure with the wizard
 
-For a global API key:
-
 ```bash
 openclaw setup --wizard --auth-choice minimax-global-api
-```
-
-For a CN API key:
-
-```bash
+# Or select the CN API endpoint:
 openclaw setup --wizard --auth-choice minimax-cn-api
 ```
 
-For Token Plan OAuth:
+API-key onboarding uses the Anthropic-compatible endpoint. OAuth retains its existing
+subscription catalog; public API availability does not establish model entitlement for
+an OAuth account or domestic Coding Plan. Check your account's plan before selecting a
+model manually. This change does not add browser model availability.
 
-```bash
-openclaw models auth login --provider minimax-portal --set-default
-```
+## Model catalog
 
-The wizard uses MiniMax M3 and the Anthropic-compatible endpoint for the selected region.
+| Model ID             | Context window | Maximum output | Input declaration | Thinking             |
+| -------------------- | -------------: | -------------: | ----------------- | -------------------- |
+| `MiniMax-M3.1-Flash` |      1,000,000 |        524,288 | Text and image    | Adaptive only        |
+| `MiniMax-M3`         |      1,000,000 |        131,072 | Text and image    | Adaptive or disabled |
+
+The input declaration reflects the agent runtime's text and image support. It does not
+remove video support from the upstream API or change separate media providers.
+
+Flash always uses adaptive thinking. The request wrapper maps disabled or absent
+thinking to adaptive and accepts effort `low`, `medium`, `high`, `xhigh`, or `max`
+(default `max`). Unsupported effort values, including `none`, use `max`. The protocol
+fields are `output_config.effort` for Messages, `reasoning_effort` for Chat Completions,
+and `reasoning.effort` for Responses. Flash requests omit `service_tier` and
+`reasoning_split`.
+
+M3 thinking defaults depend on the protocol: Messages defaults off and Chat Completions
+defaults on. The Messages wrapper translates enabled thinking to adaptive without a
+fixed token budget; explicitly disabled M3 thinking remains disabled.
 
 ## Manual API-key configuration
 
-The global Anthropic-compatible configuration is:
-
 ```json5
 {
-  env: { MINIMAX_API_KEY: "sk-..." },
   agents: {
     defaults: {
-      model: { primary: "minimax/MiniMax-M3" },
+      model: { primary: "minimax/MiniMax-M3.1-Flash" },
       models: {
-        "minimax/MiniMax-M3": { alias: "minimax" },
-        "minimax/MiniMax-M2.7": { alias: "minimax-m2.7" },
+        "minimax/MiniMax-M3.1-Flash": { alias: "minimax" },
+        "minimax/MiniMax-M3": { alias: "minimax-m3" },
       },
     },
   },
@@ -81,22 +70,13 @@ The global Anthropic-compatible configuration is:
         authHeader: true,
         models: [
           {
-            id: "MiniMax-M3",
-            name: "MiniMax M3",
+            id: "MiniMax-M3.1-Flash",
+            name: "MiniMax M3.1 Flash",
             reasoning: true,
             input: ["text", "image"],
-            cost: { input: 0.6, output: 2.4, cacheRead: 0.12, cacheWrite: 0 },
+            cost: { input: 0.15, output: 0.6, cacheRead: 0.015, cacheWrite: 0 },
             contextWindow: 1000000,
-            maxTokens: 131072,
-          },
-          {
-            id: "MiniMax-M2.7",
-            name: "MiniMax M2.7",
-            reasoning: true,
-            input: ["text"],
-            cost: { input: 0.3, output: 1.2, cacheRead: 0.06, cacheWrite: 0.375 },
-            contextWindow: 204800,
-            maxTokens: 131072,
+            maxTokens: 524288,
           },
         ],
       },
@@ -107,59 +87,52 @@ The global Anthropic-compatible configuration is:
 
 ## Region and protocol endpoints
 
-OpenClaw stores one `baseUrl` and one `api` value per provider entry. Use one matching pair
-from this table; no additional endpoint fields are required.
+| Region | Protocol         | `baseUrl`                            | `api`                |
+| ------ | ---------------- | ------------------------------------ | -------------------- |
+| Global | Messages         | `https://api.minimax.io/anthropic`   | `anthropic-messages` |
+| Global | Chat Completions | `https://api.minimax.io/v1`          | `openai-completions` |
+| CN     | Messages         | `https://api.minimaxi.com/anthropic` | `anthropic-messages` |
+| CN     | Chat Completions | `https://api.minimaxi.com/v1`        | `openai-completions` |
 
-| Region | Protocol             | `baseUrl`                            | `api`                |
-| ------ | -------------------- | ------------------------------------ | -------------------- |
-| Global | Anthropic-compatible | `https://api.minimax.io/anthropic`   | `anthropic-messages` |
-| Global | OpenAI-compatible    | `https://api.minimax.io/v1`          | `openai-completions` |
-| CN     | Anthropic-compatible | `https://api.minimaxi.com/anthropic` | `anthropic-messages` |
-| CN     | OpenAI-compatible    | `https://api.minimaxi.com/v1`        | `openai-completions` |
+The Messages client appends `/v1/messages`; the Chat Completions client appends
+`/chat/completions`. Native Flash Responses is documented at the global
+`https://api.minimax.io/v1/responses` endpoint. The existing default remains Messages;
+regional and gateway Responses availability must be verified separately. Responses
+clients must retain complete client-side history because server-side conversation
+storage and previous-response references are not supported.
 
-For an OpenAI-compatible CN override:
+## Gateway catalogs
 
-```json5
-{
-  models: {
-    providers: {
-      minimax: {
-        baseUrl: "https://api.minimaxi.com/v1",
-        api: "openai-completions",
-      },
-    },
-  },
-}
-```
+The bundled catalogs retain provider-specific IDs and limits from
+[OpenRouter](https://openrouter.ai/api/v1/models) and
+[models.dev](https://models.dev/api.json), checked on 2026-10-20:
 
-Keep Anthropic Base URLs ending in `/anthropic`. The Anthropic SDK appends
-`/v1/messages`; adding `/v1` to the configured Base URL would duplicate that path. The
-OpenAI client appends `/chat/completions` to the `/v1` Base URL.
+| Provider     | Flash ID / output limit                     | M3 ID / context / output                   |
+| ------------ | ------------------------------------------- | ------------------------------------------ |
+| OpenRouter   | `minimax/minimax-m3.1-flash:free` / 524,288 | `minimax/minimax-m3` / 1,048,576 / 512,000 |
+| OpenCode Zen | `minimax-m3.1-flash-free` / 512,000         | `minimax-m3` / 512,000 / 128,000           |
+| OpenCode Go  | `minimax-m3.1-flash-free` / 512,000         | `minimax-m3` / 1,000,000 / 131,072         |
+
+Flash has 1,000,000 context on these gateways. Free gateway variants have zero listed
+input/output costs. OpenRouter uses its `reasoning` object; OpenCode Flash and Zen M3
+use Chat Completions, while Go M3 uses Messages. Gateway routing and pricing may change.
 
 ## Pricing
 
 Catalog costs are USD per million tokens:
 
-| Model        | Input | Output | Cache read | Cache write |
-| ------------ | ----: | -----: | ---------: | ----------: |
-| MiniMax M3   | $0.60 |  $2.40 |      $0.12 |  Not listed |
-| MiniMax M2.7 | $0.30 |  $1.20 |      $0.06 |      $0.375 |
+| Model                                 | Input | Output | Cache read | Cache write   |
+| ------------------------------------- | ----: | -----: | ---------: | ------------- |
+| MiniMax M3.1 Flash                    | $0.15 |  $0.60 |     $0.015 | Not published |
+| MiniMax M3, standard up to 512K input | $0.30 |  $1.20 |      $0.06 | Not published |
 
-The M3 catalog uses `cacheWrite: 0` because the model schema requires a numeric value and
-the official pricing does not list a prompt-cache write charge.
+The numeric schema uses `cacheWrite: 0` for an unpublished price; this is not a claim
+that cache writes are free. M3 standard pricing above 512K input is $0.60/$2.40/$0.12;
+priority pricing is 1.5 times standard. Flat catalog estimates cannot represent these
+tiers. Flash does not accept the priority service tier.
 
-## Troubleshooting
+Official references:
 
-### Unknown model: minimax/MiniMax-M3
-
-Confirm that the provider is configured through the wizard, JSON, or a MiniMax auth
-profile. Model IDs are case-sensitive:
-
-- `minimax/MiniMax-M3`
-- `minimax/MiniMax-M2.7`
-
-Then run:
-
-```bash
-openclaw models list
-```
+- [Models](https://platform.minimax.io/docs/guides/models-intro.md)
+- [Pricing](https://platform.minimax.io/docs/guides/pricing-paygo)
+- [Responses](https://platform.minimax.io/docs/api-reference/responses-create.md)

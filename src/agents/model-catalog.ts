@@ -2,6 +2,7 @@ import { type OpenClawConfig, loadConfig } from "../config/config.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
 import { augmentModelCatalogWithProviderPlugins } from "../plugins/provider-runtime.runtime.js";
 import { resolveOpenClawAgentDir } from "./agent-paths.js";
+import { filterMinimaxCatalog, minimaxCatalogRank } from "./minimax-catalog-policy.js";
 import { ensureOpenClawModelsJson } from "./models-config.js";
 import { normalizeProviderId } from "./provider-id.js";
 
@@ -196,7 +197,10 @@ export async function loadModelCatalog(params?: {
         if (p !== 0) {
           return p;
         }
-        return a.name.localeCompare(b.name);
+        return (
+          minimaxCatalogRank(a.provider, a.id) - minimaxCatalogRank(b.provider, b.id) ||
+          a.name.localeCompare(b.name)
+        );
       });
     try {
       const cfg = params?.config ?? loadConfig();
@@ -284,7 +288,7 @@ export async function loadModelCatalog(params?: {
         modelCatalogPromise = null;
       }
 
-      const sorted = sortModels(models);
+      const sorted = sortModels(filterMinimaxCatalog(models, cfg));
       logStage("complete", `entries=${sorted.length}`);
       return sorted;
     } catch (error) {

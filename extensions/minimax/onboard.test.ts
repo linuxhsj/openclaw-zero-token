@@ -15,6 +15,13 @@ import {
 } from "./onboard.js";
 
 describe("minimax onboard", () => {
+  it("preserves saved primary and fallbacks while enabling the new catalog", () => {
+    const model = { primary: "minimax/MiniMax-M2.7", fallbacks: ["custom/private"] };
+    for (const apply of [applyMinimaxApiConfig, applyMinimaxApiConfigCn]) {
+      const result = apply({ agents: { defaults: { model } } });
+      expect(result.agents?.defaults?.model).toEqual(model);
+    }
+  });
   it("adds minimax provider with correct settings", () => {
     const cfg = applyMinimaxApiConfig({});
     expect(cfg.models?.providers?.minimax).toMatchObject({
@@ -32,10 +39,10 @@ describe("minimax onboard", () => {
     });
   });
 
-  it("uses M3 model metadata by default", () => {
+  it("uses Flash model metadata by default", () => {
     const cfg = applyMinimaxApiConfig({});
     expect(cfg.models?.providers?.minimax?.models[0]).toMatchObject({
-      id: "MiniMax-M3",
+      id: "MiniMax-M3.1-Flash",
       reasoning: true,
       input: ["text", "image"],
       contextWindow: 1_000_000,
@@ -87,7 +94,7 @@ describe("minimax onboard", () => {
     expect(cfg.models?.providers?.minimax?.apiKey).toBe("old-key");
     expect(cfg.models?.providers?.minimax?.models.map((m) => m.id)).toEqual([
       "old-model",
-      "MiniMax-M3",
+      "MiniMax-M3.1-Flash",
     ]);
   });
 

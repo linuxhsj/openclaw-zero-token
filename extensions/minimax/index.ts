@@ -24,6 +24,7 @@ import {
 import type { MiniMaxRegion } from "./oauth.js";
 import { applyMinimaxApiConfig, applyMinimaxApiConfigCn } from "./onboard.js";
 import { buildMinimaxPortalProvider, buildMinimaxProvider } from "./provider-catalog.js";
+import { MINIMAX_PORTAL_MODEL_ORDER } from "./provider-models.js";
 
 const API_PROVIDER_ID = "minimax";
 const PORTAL_PROVIDER_ID = "minimax-portal";
@@ -115,7 +116,7 @@ function createOAuthHandler(region: MiniMaxRegion) {
 
       return buildOauthProviderAuthResult({
         providerId: PORTAL_PROVIDER_ID,
-        defaultModel: portalModelRef(DEFAULT_MODEL),
+        defaultModel: portalModelRef("MiniMax-M2.7"),
         access: result.access,
         refresh: result.refresh,
         expires: result.expires,
@@ -131,8 +132,8 @@ function createOAuthHandler(region: MiniMaxRegion) {
           agents: {
             defaults: {
               models: {
-                [portalModelRef(DEFAULT_MODEL)]: { alias: "minimax-m3" },
                 [portalModelRef("MiniMax-M2.7")]: { alias: "minimax-m2.7" },
+                [portalModelRef("MiniMax-M2.7-highspeed")]: { alias: "minimax-m2.7-highspeed" },
               },
             },
           },
@@ -187,7 +188,7 @@ export default definePluginEntry({
             choiceHint: "Global endpoint - api.minimax.io",
             groupId: "minimax",
             groupLabel: "MiniMax",
-            groupHint: "M3 (recommended)",
+            groupHint: "API: M3.1 Flash; OAuth: account plan",
           },
         }),
         createProviderApiKeyAuthMethod({
@@ -211,7 +212,7 @@ export default definePluginEntry({
             choiceHint: "CN endpoint - api.minimaxi.com",
             groupId: "minimax",
             groupLabel: "MiniMax",
-            groupHint: "M3 (recommended)",
+            groupHint: "API: M3.1 Flash; OAuth: account plan",
           },
         }),
       ],
@@ -253,7 +254,7 @@ export default definePluginEntry({
             choiceHint: "Global endpoint - api.minimax.io",
             groupId: "minimax",
             groupLabel: "MiniMax",
-            groupHint: "M3 (recommended)",
+            groupHint: "API: M3.1 Flash; OAuth: account plan",
           },
           run: createOAuthHandler("global"),
         },
@@ -268,12 +269,13 @@ export default definePluginEntry({
             choiceHint: "CN endpoint - api.minimaxi.com",
             groupId: "minimax",
             groupLabel: "MiniMax",
-            groupHint: "M3 (recommended)",
+            groupHint: "API: M3.1 Flash; OAuth: account plan",
           },
           run: createOAuthHandler("cn"),
         },
       ],
-      isModernModelRef: ({ modelId }) => isMiniMaxModernModelId(modelId),
+      isModernModelRef: ({ modelId }) =>
+        MINIMAX_PORTAL_MODEL_ORDER.some((id) => id.toLowerCase() === modelId.trim().toLowerCase()),
     });
     api.registerImageGenerationProvider(buildMinimaxImageGenerationProvider());
     api.registerImageGenerationProvider(buildMinimaxPortalImageGenerationProvider());
